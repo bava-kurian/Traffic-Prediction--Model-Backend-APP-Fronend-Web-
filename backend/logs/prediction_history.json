@@ -1,0 +1,322 @@
+[
+    {
+        "timestamp": "2026-02-14T22:33:17.336846",
+        "input": {
+            "Hour": 8,
+            "Day": 1,
+            "DayOfWeek": 0,
+            "Month": 1,
+            "Vehicles": 50,
+            "emergency_vehicle": false
+        },
+        "output": {
+            "predicted_vehicle_count": 60,
+            "signal_duration": 90,
+            "emergency_override": false
+        }
+    },
+    {
+        "timestamp": "2026-02-14T22:40:10.007662",
+        "input": {
+            "Hour": 8,
+            "Day": 1,
+            "DayOfWeek": 0,
+            "Month": 1,
+            "Vehicles": 50,
+            "emergency_vehicle": false
+        },
+        "output": {
+            "predicted_vehicle_count": 60,
+            "signal_duration": 90,
+            "emergency_override": false
+        }
+    },
+    {
+        "timestamp": "2026-02-14T22:43:44.149347",
+        "input": {
+            "Hour": 8,
+            "Day": 1,
+            "DayOfWeek": 0,
+            "Month": 1,
+            "Vehicles": 50,
+            "emergency_vehicle": false
+        },
+        "output": {
+            "predicted_vehicle_count": 60,
+            "signal_duration": 90,
+            "emergency_override": false
+        }
+    },
+    {
+        "timestamp": "2026-02-14T22:45:23.819468",
+        "input": {
+            "Hour": 8,
+            "Day": 1,
+            "DayOfWeek": 0,
+            "Month": 1,
+            "Vehicles": 50,
+            "emergency_vehicle": false
+        },
+        "output": {
+            "predicted_vehicle_count": 60,
+            "signal_duration": 90,
+            "emergency_override": false
+        }
+    },
+    {
+        "timestamp": "2026-02-14T22:45:31.055556",
+        "input": {
+            "Hour": 8,
+            "Day": 1,
+            "DayOfWeek": 0,
+            "Month": 1,
+            "Vehicles": 830,
+            "emergency_vehicle": false
+        },
+        "output": {
+            "predicted_vehicle_count": 92,
+            "signal_duration": 90,
+            "emergency_override": false
+        }
+    },
+    {
+        "timestamp": "2026-02-14T22:46:04.892477",
+        "input": {
+            "Hour": 8,
+            "Day": 1,
+            "DayOfWeek": 0,
+            "Month": 1,
+            "Vehicles": 30,
+            "emergency_vehicle": false
+        },
+        "output": {
+            "predicted_vehicle_count": 35,
+            "signal_duration": 70,
+            "emergency_override": false
+        }
+    },
+    {
+        "timestamp": "2026-03-26T21:22:05.309024",
+        "input": {
+            "Hour": 23,
+            "Day": 1,
+            "DayOfWeek": 6,
+            "Month": 1,
+            "Vehicles": 0,
+            "emergency_vehicle": false
+        },
+        "output": {
+            "predicted_vehicle_count": 4,
+            "signal_duration": 10,
+            "emergency_override": false
+        }
+    },
+    {
+        "timestamp": "2026-03-26T21:33:10.187962",
+        "input": {
+            "Hour": 8,
+            "Day": 1,
+            "DayOfWeek": 0,
+            "Month": 1,
+            "Vehicles": 20,
+            "emergency_vehicle": false
+        },
+        "output": {
+            "predicted_vehicle_count": 24,
+            "signal_duration": 48,
+            "emergency_override": false
+        }
+    },
+    {
+        "timestamp": "2026-03-26T21:49:46.399090",
+        "input": {
+            "Hour": 8,
+            "Day": 1,
+            "DayOfWeek": 0,
+            "Month": 1,
+            "Vehicles": 50,
+            "emergency_vehicle": false
+        },
+        "output": {
+            "predicted_vehicle_count": 60,
+            "signal_duration": 90,
+            "emergency_override": false
+        }
+    },
+    {
+        "timestamp": "2026-03-26T21:50:32.413961",
+        "input": {
+            "Hour": 23,
+            "Day": 1,
+            "DayOfWeek": 0,
+            "Month": 1,
+            "Vehicles": 50,
+            "emergency_vehicle": false
+        },
+        "output": {
+            "predicted_vehicle_count": 44,
+            "signal_duration": 88,
+            "emergency_override": false
+        }
+    },
+    {
+        "timestamp": "2026-03-26T21:56:29.158670",
+        "input": {
+            "Hour": 8,
+            "Day": 1,
+            "DayOfWeek": 0,
+            "Month": 1,
+            "Vehicles": 50,
+            "emergency_vehicle": false
+        },
+        "output": {
+            "predicted_vehicle_count": 60,
+            "signal_duration": 90,
+            "emergency_override": false
+        }
+    },
+    {
+        "timestamp": "2026-03-26T21:58:49.421622",
+        "input": {
+            "Hour": 8,
+            "Day": 1,
+            "DayOfWeek": 0,
+            "Month": 1,
+            "Vehicles": 10,
+            "emergency_vehicle": false
+        },
+        "output": {
+            "predicted_vehicle_count": 11,
+            "signal_duration": 22,
+            "emergency_override": false
+        }
+    },
+    {
+        "timestamp": "2026-03-26T22:04:14.705790",
+        "input": {
+            "Hour": 8,
+            "Day": 1,
+            "DayOfWeek": 0,
+            "Month": 1,
+            "Vehicles": 11,
+            "emergency_vehicle": false
+        },
+        "output": {
+            "predicted_vehicle_count": 13,
+            "signal_duration": 26,
+            "emergency_override": false
+        }
+    },
+    {
+        "timestamp": "2026-03-27T21:04:22.307185",
+        "input": {
+            "Hour": 8,
+            "Day": 1,
+            "DayOfWeek": 0,
+            "Month": 1,
+            "Vehicles": 10,
+            "emergency_vehicle": false
+        },
+        "output": {
+            "predicted_vehicle_count": 11,
+            "signal_duration": 22,
+            "emergency_override": false
+        }
+    },
+    {
+        "timestamp": "2026-03-27T21:05:00.436173",
+        "input": {
+            "Hour": 8,
+            "Day": 1,
+            "DayOfWeek": 0,
+            "Month": 1,
+            "Vehicles": 50,
+            "emergency_vehicle": true
+        },
+        "output": {
+            "predicted_vehicle_count": 50,
+            "signal_duration": 90,
+            "emergency_override": true
+        }
+    },
+    {
+        "timestamp": "2026-03-29T20:13:49.979013",
+        "input": {
+            "Hour": 8,
+            "Day": 1,
+            "DayOfWeek": 0,
+            "Month": 1,
+            "Vehicles": 50,
+            "emergency_vehicle": false
+        },
+        "output": {
+            "predicted_vehicle_count": 60,
+            "signal_duration": 90,
+            "emergency_override": false
+        }
+    },
+    {
+        "timestamp": "2026-03-29T20:22:06.742568",
+        "input": {
+            "Hour": 8,
+            "Day": 1,
+            "DayOfWeek": 0,
+            "Month": 1,
+            "Vehicles": 50,
+            "emergency_vehicle": false
+        },
+        "output": {
+            "predicted_vehicle_count": 60,
+            "signal_duration": 90,
+            "emergency_override": false
+        }
+    },
+    {
+        "timestamp": "2026-03-29T20:23:26.691767",
+        "input": {
+            "Hour": 8,
+            "Day": 1,
+            "DayOfWeek": 0,
+            "Month": 1,
+            "Vehicles": 80,
+            "emergency_vehicle": false
+        },
+        "output": {
+            "predicted_vehicle_count": 94,
+            "signal_duration": 90,
+            "emergency_override": false
+        }
+    },
+    {
+        "timestamp": "2026-03-29T20:23:40.354998",
+        "input": {
+            "Hour": 8,
+            "Day": 1,
+            "DayOfWeek": 0,
+            "Month": 1,
+            "Vehicles": 10,
+            "emergency_vehicle": false
+        },
+        "output": {
+            "predicted_vehicle_count": 11,
+            "signal_duration": 22,
+            "emergency_override": false
+        }
+    },
+    {
+        "timestamp": "2026-03-29T20:28:13.835963",
+        "input": {
+            "Hour": 23,
+            "Day": 1,
+            "DayOfWeek": 6,
+            "Month": 1,
+            "Vehicles": 0,
+            "emergency_vehicle": false
+        },
+        "output": {
+            "predicted_vehicle_count": 4,
+            "signal_duration": 10,
+            "emergency_override": false
+        }
+    }
+]

@@ -1,0 +1,789 @@
+================================================================================
+TRAFFIC MONITORING SYSTEM - CODE SNIPPETS FOR REPORT
+================================================================================
+Project: TrafficSense - AI-Powered Traffic Management System
+Date: March 30, 2026
+
+================================================================================
+1. MODEL TRAINING (XGBoost)
+================================================================================
+
+import pandas as pd
+import matplotlib.pyplot as plt
+import joblib
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+from xgboost import XGBRegressor
+
+# Step 1: Load dataset
+print("[10%] Loading dataset...")
+df = pd.read_csv("traffic.csv")
+
+# Step 2: Preprocess datetime and engineer features
+print("[25%] Preprocessing data...")
+df['DateTime'] = pd.to_datetime(df['DateTime'])
+df['hour'] = df['DateTime'].dt.hour
+df['day'] = df['DateTime'].dt.day
+df['day_of_week'] = df['DateTime'].dt.dayofweek
+df['month'] = df['DateTime'].dt.month
+
+# Optional: Encode 'Junction' as categorical if needed
+if 'Junction' in df.columns:
+    df['Junction'] = df['Junction'].astype('category').cat.codes
+
+# Drop unnecessary columns
+df = df.drop(columns=['ID', 'DateTime'])
+
+# Step 3: Create prediction target (next hour vehicle count)
+print("[40%] Creating prediction target...")
+df['Target'] = df.groupby('Junction')['Vehicles'].shift(-1)
+df.dropna(inplace=True)
+
+# Step 4: Define features and target variable
+features = ['hour', 'day', 'day_of_week', 'month']
+if 'Junction' in df.columns:
+    features.append('Junction')
+X = df[features]
+y = df['Target']
+
+# Step 5: Split dataset (80% train, 20% test)
+print("[55%] Splitting train and test sets...")
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+
+# Step 6: Train the Model
+print("[70%] Training XGBRegressor model...")
+model = XGBRegressor(n_estimators=100, random_state=42)
+model.fit(X_train, y_train)
+
+# Step 7: Save the Model
+print("[85%] Saving model to 'xgb_traffic_predictor.pkl'...")
+joblib.dump(model, "xgb_traffic_predictor.pkl")
+print("Model saved successfully!")
+
+# Step 8: Make Predictions
+print("[95%] Evaluating model...")
+y_pred = model.predict(X_test)
+
+# Step 9: Evaluate Model Performance
+mae = mean_absolute_error(y_test, y_pred)
+mse = mean_squared_error(y_test, y_pred)
+rmse = mse ** 0.5
+r2 = r2_score(y_test, y_pred)
+print(f"\nModel Accuracy (R2 Score): {r2 * 100:.2f}%")
+print(f"Mean Absolute Error (MAE): {mae:.2f}")
+print(f"Root Mean Squared Error (RMSE): {rmse:.2f}")
+
+# Step 10: Visualize Predictions
+print("[100%] Plotting predictions...")
+plt.figure(figsize=(10, 5))
+plt.plot(y_test.values[:100], label='Actual Vehicle Count', color='blue')
+plt.plot(y_pred[:100], label='Predicted Vehicle Count', color='red', linestyle='dashed')
+plt.xlabel('Sample Index')
+plt.ylabel('Vehicle Count')
+plt.title('Actual vs Predicted Vehicle Count (XGB)')
+plt.legend()
+plt.tight_layout()
+plt.savefig("traffic_predictions_xgb.png")
+print("Plot saved as traffic_predictions_xgb.png")
+
+
+================================================================================
+2. TRAFFIC PREDICTION API ENDPOINT (FastAPI)
+================================================================================
+
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field
+import numpy as np
+import joblib
+import random
+
+class PredictRequest(BaseModel):
+    Hour: int = Field(..., ge=0, le=23)
+    Day: int = Field(..., ge=1, le=31)
+    DayOfWeek: int = Field(..., ge=0, le=6)
+    Month: int = Field(..., ge=1, le=12)
+    Vehicles: int = Field(..., ge=0)
+    emergency_vehicle: bool = False
+
+class PredictionResponse(BaseModel):
+    predicted_vehicle_count: int
+    signal_duration: int
+    emergency_override: bool
+
+# Load model at startup
+MODEL_PATH = os.path.join("..", "Phase1Project", "train_xgb", "xgb_traffic_predictor.pkl")
+model = None
+
+try:
+    if os.path.exists(MODEL_PATH):
+        model = joblib.load(MODEL_PATH)
+        print(f"Loaded model from {MODEL_PATH}")
+    else:
+        print(f"Model not found at {MODEL_PATH}, using mock prediction.")
+except Exception as e:
+    print(f"Failed to load model: {e}. Using mock prediction.")
+
+MAX_SIGNAL_DURATION = 90
+
+@app.post("/predict", response_model=PredictionResponse)
+def predict_traffic(req: PredictRequest):
+    """
+    Predicts vehicle count and optimal signal timing.
+    
+    Parameters:
+    - Hour: 0-23 (hour of day)
+    - Day: 1-31 (day of month)
+    - DayOfWeek: 0-6 (0=Monday, 6=Sunday)
+    - Month: 1-12
+    - Vehicles: Current vehicle count
+    - emergency_vehicle: Boolean flag for emergency override
+    
+    Returns:
+    - predicted_vehicle_count: ML model prediction
+    - signal_duration: Calculated green light duration (10-90 seconds)
+    - emergency_override: Whether emergency mode was activated
+    """
+    
+    pred_count = 0
+    is_emergency = req.emergency_vehicle
+
+    if is_emergency:
+        pred_count = req.Vehicles
+    elif model:
+        try:
+            input_arr = np.array([[req.Hour, req.Day, req.DayOfWeek, req.Month, req.Vehicles]])
+            pred = model.predict(input_arr)[0]
+            pred_count = int(round(pred))
+        except Exception as e:
+            pred_count = req.Vehicles + random.randint(-5, 5)
+    else:
+        # Fallback/Mock Logic
+        pred_count = req.Vehicles + random.randint(-5, 5)
+
+    # Ensure non-negative
+    pred_count = max(0, pred_count)
+
+    # Update Global State
+    global_state.update_from_prediction(pred_count, is_emergency)
+    
+    # Calculate duration for 'North' (Primary) approach
+    primary_signal_duration = global_state.green_times["North"]
+
+    # Log Prediction
+    log_entry = {
+        "timestamp": datetime.datetime.now().isoformat(),
+        "input": req.dict(),
+        "output": {
+            "predicted_vehicle_count": pred_count,
+            "signal_duration": primary_signal_duration,
+            "emergency_override": is_emergency
+        }
+    }
+    append_to_log(log_entry)
+
+    return PredictionResponse(
+        predicted_vehicle_count=pred_count,
+        signal_duration=primary_signal_duration,
+        emergency_override=is_emergency
+    )
+
+
+================================================================================
+3. TRAFFIC STATE MANAGEMENT & SIGNAL CONTROL
+================================================================================
+
+import datetime
+import random
+
+class TrafficState:
+    """
+    Manages real-time traffic state across 4 intersection approaches.
+    Handles signal coordination, emergency overrides, and load distribution.
+    """
+    
+    def __init__(self):
+        # 4 Directions as in dashboard
+        self.directions = ["North", "East", "South", "West"]
+        self.vehicle_counts = {d: 25 for d in self.directions}  # Initial values
+        self.green_times = {d: 30 for d in self.directions}
+        self.emergency = False
+        self.manual_alerts = []
+        
+        # Cycle Management
+        self.current_phase_idx = 0
+        self.cycle_start_time = datetime.datetime.now()
+        self.yellow_duration = 3
+
+    def calculate_green_time(self, vehicles, emergency=False):
+        """
+        Calculates optimal green light duration based on vehicle count.
+        
+        Logic:
+        - Emergency vehicles: 90 seconds (maximum)
+        - Normal: 2 seconds per vehicle, minimum 10 seconds, maximum 90 seconds
+        """
+        if emergency:
+            return 90
+        return min(90, max(10, vehicles * 2))
+
+    def update_from_prediction(self, north_vehicles, emergency):
+        """
+        Updates traffic state based on prediction results.
+        Distributes predicted load across all 4 directions with randomization.
+        """
+        self.emergency = emergency
+        
+        # We treat the predicted value as 'North' (primary) and randomize others relative to it
+        self.vehicle_counts["North"] = north_vehicles
+        self.vehicle_counts["East"] = max(10, north_vehicles + random.randint(-10, 20))
+        self.vehicle_counts["South"] = max(10, north_vehicles + random.randint(-15, 15))
+        self.vehicle_counts["West"] = max(10, north_vehicles + random.randint(-5, 25))
+
+        # Recalculate Green Times for all directions
+        for d in self.directions:
+            self.green_times[d] = self.calculate_green_time(self.vehicle_counts[d], self.emergency)
+
+        # Reset Cycle
+        self.current_phase_idx = 0
+        self.cycle_start_time = datetime.datetime.now()
+
+# Create global instance
+global_state = TrafficState()
+
+
+================================================================================
+4. GET REAL-TIME TRAFFIC SIGNALS API ENDPOINT
+================================================================================
+
+from typing import List
+
+class SignalTiming(BaseModel):
+    intersection_id: str
+    current_state: str  # Red, Green, Yellow
+    duration_remaining: int  # seconds
+    next_switch: str
+
+@app.get("/signals", response_model=List[SignalTiming])
+def get_signals():
+    """
+    Returns signal timing for all 4 approaches.
+    Handles phase transitions and calculates wait times for red phases.
+    """
+    # Update Cycle Logic based on Elapsed Time
+    now = datetime.datetime.now()
+    elapsed = (now - global_state.cycle_start_time).total_seconds()
+    
+    current_phase_name = global_state.directions[global_state.current_phase_idx]
+    green_duration = global_state.green_times[current_phase_name]
+    yellow_duration = global_state.yellow_duration
+
+    # Check phase transitions
+    if elapsed > (green_duration + yellow_duration):
+        # Move to next phase
+        global_state.current_phase_idx = (global_state.current_phase_idx + 1) % 4
+        global_state.cycle_start_time = now
+        elapsed = 0
+        current_phase_name = global_state.directions[global_state.current_phase_idx]
+        green_duration = global_state.green_times[current_phase_name]
+
+    # Generate Output
+    signals = []
+    
+    # Calculate time remaining in current phase
+    if elapsed < green_duration:
+        time_left_in_current = (green_duration + yellow_duration) - elapsed
+        current_state_desc = "Green"
+        current_color_remaining = int(green_duration - elapsed)
+    else:
+        time_left_in_current = (green_duration + yellow_duration) - elapsed
+        current_state_desc = "Yellow"
+        current_color_remaining = int((green_duration + yellow_duration) - elapsed)
+
+    for i in range(4):
+        d = global_state.directions[i]
+        
+        if i == global_state.current_phase_idx:
+            # This is the active phase
+            signals.append(SignalTiming(
+                intersection_id=f"{d} Approach",
+                current_state=current_state_desc,
+                duration_remaining=max(0, current_color_remaining),
+                next_switch=""
+            ))
+        else:
+            # This phase is Red. Calculate time until it becomes Green.
+            wait_time = time_left_in_current
+            
+            # Start checking from the next phase after current
+            check_idx = (global_state.current_phase_idx + 1) % 4
+            
+            while check_idx != i:
+                p_name = global_state.directions[check_idx]
+                p_duration = global_state.green_times[p_name] + global_state.yellow_duration
+                wait_time += p_duration
+                check_idx = (check_idx + 1) % 4
+            
+            signals.append(SignalTiming(
+                intersection_id=f"{d} Approach",
+                current_state="Red",
+                duration_remaining=int(max(0, wait_time)),
+                next_switch=""
+            ))
+    
+    return signals
+
+
+================================================================================
+5. DASHBOARD INTERFACE (Streamlit)
+================================================================================
+
+import streamlit as st
+import time
+from streamlit_autorefresh import st_autorefresh
+
+# --- Auto-refresh every second ---
+st_autorefresh(interval=1000, limit=None, key="traffic-signal-refresh")
+
+# ---- Traffic Light Icon Function ----
+def show_traffic_light_icon(color):
+    """Displays traffic light icon based on current color state."""
+    order = ["red", "yellow", "green"]
+    colors = {"red": "🔴", "yellow": "🟡", "green": "🟢"}
+    for c in order:
+        if c == color:
+            st.markdown(f"<div style='font-size:40px;text-align:center;'>{colors[c]}</div>", 
+                       unsafe_allow_html=True)
+        else:
+            st.markdown(f"<div style='font-size:40px;text-align:center;'>⚫</div>", 
+                       unsafe_allow_html=True)
+
+st.set_page_config(page_title="TrafficSense Signal Simulator", layout="wide")
+st.title("TrafficSense: Live Traffic Signal & Map Demo")
+
+# Input Controls
+col1, col2 = st.columns(2)
+with col1:
+    st.subheader("Time Details")
+    hour = st.slider("Hour of Day", 0, 23, 11)
+    day = st.slider("Day", 1, 31, 19)
+    day_of_week = st.slider("Day of Week", 0, 6, 3)
+    month = st.slider("Month", 1, 12, 11)
+
+with col2:
+    st.subheader("Vehicle Counts")
+    north_vehicles = st.slider("Northbound", 0, 100, 25)
+    east_vehicles = st.slider("Eastbound", 0, 100, 40)
+    south_vehicles = st.slider("Southbound", 0, 100, 16)
+    west_vehicles = st.slider("Westbound", 0, 100, 32)
+    emergency_present = st.checkbox("Emergency Vehicle Detected", False)
+
+# Model Selection
+model_name = st.selectbox("Choose ML Model", 
+                         ["Random Forest", "XGBoost", "SVM", "ANN", "LSTM", "LSTM-CNN"])
+
+# Session State Management
+if "simulation_on" not in st.session_state:
+    st.session_state.simulation_on = False
+if "phase_idx" not in st.session_state:
+    st.session_state.phase_idx = 0
+if "cycle_start" not in st.session_state:
+    st.session_state.cycle_start = time.time()
+
+if st.button("Predict Traffic"):
+    st.session_state.simulation_on = True
+    st.session_state.phase_idx = 0
+    st.session_state.cycle_start = time.time()
+
+# ---- Signal Timings Calculation ----
+def predict_green_time(vehicle_count, emergency=False):
+    """Calculate green light duration based on vehicle count."""
+    if emergency:
+        return 90
+    return min(90, max(10, vehicle_count * 2))
+
+signal_times = {
+    "North": predict_green_time(north_vehicles, emergency_present),
+    "East": predict_green_time(east_vehicles, emergency_present),
+    "South": predict_green_time(south_vehicles, emergency_present),
+    "West": predict_green_time(west_vehicles, emergency_present)
+}
+
+phases = ["North", "East", "South", "West"]
+
+# ---- Display Simulation ----
+if st.session_state.simulation_on:
+    cur_phase = phases[st.session_state.phase_idx]
+    green_duration = signal_times[cur_phase]
+    yellow_duration = 3
+
+    elapsed = int(time.time() - st.session_state.cycle_start)
+
+    if elapsed < green_duration:
+        cur_light = "green"
+        phase_remaining = green_duration - elapsed
+        cur_display = f"{cur_phase}: Green ({phase_remaining} sec left)"
+    elif elapsed < green_duration + yellow_duration:
+        cur_light = "yellow"
+        phase_remaining = green_duration + yellow_duration - elapsed
+        cur_display = f"{cur_phase}: Yellow ({phase_remaining} sec left)"
+    else:
+        # Move to next phase
+        st.session_state.phase_idx = (st.session_state.phase_idx + 1) % len(phases)
+        st.session_state.cycle_start = time.time()
+        st.experimental_rerun()
+
+    st.markdown(f"## Current Signal Phase: {cur_phase} [{cur_light.upper()}]")
+    st.info(cur_display)
+
+    # ---- Traffic Light UI for all approaches ----
+    col_west, col_ped1, col_south, col_ped2, col_east, col_north = st.columns([1.2,0.5,1.2,0.5,1.2,1.2])
+    approaches = {"West": col_west, "South": col_south, "East": col_east, "North": col_north}
+    
+    for d in phases:
+        with approaches[d]:
+            st.markdown(f"<b>{d} Approach</b>", unsafe_allow_html=True)
+            color = cur_light if d == cur_phase else "red"
+            show_traffic_light_icon(color)
+
+
+================================================================================
+6. TRAFFIC ALERTS SYSTEM
+================================================================================
+
+from typing import List
+
+class TrafficAlert(BaseModel):
+    id: str
+    type: str  # Accident, Congestion, Roadwork, Emergency
+    message: str
+    severity: str  # Low, Medium, High, Critical
+    timestamp: str
+    latitude: float
+    longitude: float
+
+class AlertRequest(BaseModel):
+    direction: str
+    type: str
+    message: str
+    severity: str
+    duration_minutes: int
+
+@app.get("/alerts", response_model=List[TrafficAlert])
+def get_alerts():
+    """
+    Returns all active traffic alerts including:
+    - Congestion alerts (vehicle count > 80)
+    - Emergency vehicle alerts
+    - Manual alerts (if any)
+    """
+    alerts = []
+    
+    # Generate alerts based on critical vehicle counts
+    for d in global_state.directions:
+        count = global_state.vehicle_counts[d]
+        if count > 80:
+            alerts.append(TrafficAlert(
+                id=str(random.randint(1000, 9999)),
+                type="Congestion",
+                message=f"Heavy traffic at {d} Approach ({count} vehicles).",
+                severity="High",
+                timestamp=datetime.datetime.now().isoformat(),
+                latitude=0.0,
+                longitude=0.0
+            ))
+    
+    # Emergency vehicle alert
+    if global_state.emergency:
+        alerts.append(TrafficAlert(
+            id=str(random.randint(1000, 9999)),
+            type="Emergency",
+            message="Emergency vehicle active. Priority signals enabled.",
+            severity="Critical",
+            timestamp=datetime.datetime.now().isoformat(),
+            latitude=0.0,
+            longitude=0.0
+        ))
+
+    # Prune expired manual alerts and append active ones
+    now = datetime.datetime.now()
+    valid_manual_alerts = []
+    for alert, expires_at in global_state.manual_alerts:
+        if now < expires_at:
+            valid_manual_alerts.append((alert, expires_at))
+            alerts.append(alert)
+    global_state.manual_alerts = valid_manual_alerts
+
+    return alerts
+
+@app.post("/alerts")
+def add_alert(req: AlertRequest):
+    """
+    Creates a new manual alert for the specified direction.
+    Alert will be active for the specified duration in minutes.
+    """
+    if req.direction not in global_state.directions:
+        raise HTTPException(status_code=400, detail="Invalid direction")
+    
+    new_alert = TrafficAlert(
+        id=str(random.randint(10000, 99999)),
+        type=req.type,
+        message=req.message,
+        severity=req.severity,
+        timestamp=datetime.datetime.now().isoformat(),
+        latitude=0.0,
+        longitude=0.0
+    )
+    expires_at = datetime.datetime.now() + datetime.timedelta(minutes=req.duration_minutes)
+    global_state.manual_alerts.append((new_alert, expires_at))
+    
+    return {
+        "status": "success",
+        "message": "Alert added successfully",
+        "alert_id": new_alert.id
+    }
+
+
+================================================================================
+7. REQUEST/RESPONSE LOGGING
+================================================================================
+
+import json
+import os
+
+LOG_DIR = "logs"
+LOG_FILE = os.path.join(LOG_DIR, "prediction_history.json")
+
+if not os.path.exists(LOG_DIR):
+    os.makedirs(LOG_DIR)
+
+# Initialize log file if not exists
+if not os.path.exists(LOG_FILE):
+    with open(LOG_FILE, "w") as f:
+        json.dump([], f)
+
+def append_to_log(entry: Dict):
+    """
+    Appends prediction entry to log file.
+    Keeps only the last 50 entries to manage file size.
+    """
+    try:
+        with open(LOG_FILE, "r") as f:
+            logs = json.load(f)
+    except:
+        logs = []
+    
+    logs.append(entry)
+    
+    # Keep only last 50 logs
+    if len(logs) > 50:
+        logs = logs[-50:]
+        
+    with open(LOG_FILE, "w") as f:
+        json.dump(logs, f, indent=4)
+
+@app.get("/logs")
+def get_logs():
+    """Returns all prediction history logs."""
+    if os.path.exists(LOG_FILE):
+        with open(LOG_FILE, "r") as f:
+            return json.load(f)
+    return []
+
+
+================================================================================
+8. MIDDLEWARE & CORS CONFIGURATION
+================================================================================
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+import datetime
+
+app = FastAPI(title="Traffic Monitoring API")
+
+# Add CORS middleware to allow requests from Flutter app
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # For development, allow all. In production, be specific.
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    """
+    Custom middleware to log all incoming HTTP requests and responses.
+    Useful for debugging and monitoring API usage.
+    """
+    print(f"Incoming Request: {request.method} {request.url}")
+    response = await call_next(request)
+    print(f"Response Status: {response.status_code}")
+    return response
+
+
+================================================================================
+9. MODEL VISUALIZATION
+================================================================================
+
+import matplotlib.pyplot as plt
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+
+def visualize_model_performance(y_test, y_pred, model_name="XGBoost"):
+    """
+    Visualizes model predictions vs actual values.
+    Plots first 100 samples for clarity.
+    """
+    plt.figure(figsize=(10, 5))
+    plt.plot(y_test.values[:100], label='Actual Vehicle Count', 
+            color='blue', linewidth=2)
+    plt.plot(y_pred[:100], label='Predicted Vehicle Count', 
+            color='red', linestyle='dashed', linewidth=2)
+    plt.xlabel('Sample Index', fontsize=12)
+    plt.ylabel('Vehicle Count', fontsize=12)
+    plt.title(f'Actual vs Predicted Vehicle Count ({model_name})', fontsize=14)
+    plt.legend(fontsize=11)
+    plt.grid(True, alpha=0.3)
+    plt.tight_layout()
+    plt.savefig(f"traffic_predictions_{model_name.lower()}.png", dpi=300)
+    plt.show()
+    
+    # Print metrics
+    mae = mean_absolute_error(y_test, y_pred)
+    mse = mean_squared_error(y_test, y_pred)
+    rmse = mse ** 0.5
+    r2 = r2_score(y_test, y_pred)
+    
+    print(f"\n{model_name} Model Performance:")
+    print(f"  R² Score: {r2 * 100:.2f}%")
+    print(f"  MAE: {mae:.2f}")
+    print(f"  RMSE: {rmse:.2f}")
+    print(f"  MSE: {mse:.2f}")
+
+
+================================================================================
+10. MANUAL SIGNAL OVERRIDE ENDPOINT
+================================================================================
+
+class SignalOverrideRequest(BaseModel):
+    direction: str
+    duration: int
+
+@app.post("/signals/override")
+def override_signal(req: SignalOverrideRequest):
+    """
+    Manually override the green light duration for a specific direction.
+    Useful for manual traffic control by operators.
+    """
+    if req.direction in global_state.directions:
+        global_state.green_times[req.direction] = req.duration
+        return {
+            "status": "success",
+            "message": f"Updated {req.direction} duration to {req.duration}s"
+        }
+    else:
+        raise HTTPException(status_code=400, detail="Invalid direction")
+
+
+================================================================================
+11. CURRENT TRAFFIC STATUS ENDPOINT
+================================================================================
+
+class TrafficData(BaseModel):
+    timestamp: str
+    location: str
+    vehicle_count: int
+    avg_speed: float
+    congestion_level: str  # Low, Medium, High
+
+@app.get("/traffic/current", response_model=List[TrafficData])
+def get_current_traffic():
+    """
+    Returns current traffic data for all 4 approaches.
+    Includes vehicle count, average speed, and congestion level.
+    """
+    data = []
+    for d in global_state.directions:
+        count = global_state.vehicle_counts[d]
+        
+        # Calculate derived metrics
+        speed = max(5, 60 - (count * 0.3))
+        
+        if count > 80:
+            level = "High"
+        elif count > 40:
+            level = "Medium"
+        else:
+            level = "Low"
+
+        data.append(TrafficData(
+            timestamp=datetime.datetime.now().isoformat(),
+            location=f"{d} Approach",
+            vehicle_count=count,
+            avg_speed=round(speed, 1),
+            congestion_level=level
+        ))
+    return data
+
+@app.get("/")
+def read_root():
+    """API root endpoint."""
+    return {"message": "Traffic Monitoring API is running"}
+
+@app.get("/health")
+def health_check():
+    """Health check endpoint for monitoring."""
+    return {
+        "status": "ok",
+        "model_loaded": model is not None,
+        "timestamp": datetime.datetime.now().isoformat()
+    }
+
+
+================================================================================
+12. DEPENDENCIES & REQUIREMENTS
+================================================================================
+
+fastapi          - Modern Python web framework for building APIs
+uvicorn          - ASGI server for running FastAPI
+pydantic         - Data validation using Python type annotations
+numpy            - Numerical computing library
+scikit-learn     - Machine learning library
+xgboost          - Gradient boosting framework (main model)
+joblib           - Serialization and model persistence
+pandas           - Data manipulation and analysis
+matplotlib       - Data visualization
+streamlit        - Web app framework for dashboard
+streamlit-folium - Map integration for Streamlit
+streamlit-autorefresh - Auto-refresh functionality for Streamlit
+
+
+================================================================================
+13. RUNNING THE APPLICATION
+================================================================================
+
+Backend (FastAPI):
+  1. Navigate to backend directory
+  2. Run: uvicorn main:app --reload
+  3. API available at: http://localhost:8000
+  4. API docs at: http://localhost:8000/docs
+
+Dashboard (Streamlit):
+  1. Navigate to Phase1Project directory
+  2. Run: streamlit run dashboard.py
+  3. Dashboard available at: http://localhost:8501
+
+API Endpoints Summary:
+  GET  /                    - Root endpoint
+  GET  /health              - Health check
+  POST /predict             - Traffic prediction
+  GET  /signals             - Current signal timings
+  POST /signals/override    - Manual signal override
+  GET  /traffic/current     - Current traffic data
+  GET  /alerts              - Get all alerts
+  POST /alerts              - Create new alert
+  GET  /logs                - Prediction history logs
+
+
+================================================================================
+END OF REPORT
+================================================================================
